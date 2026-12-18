@@ -2,7 +2,7 @@
 
 **How to reproduce everything:** `npm install`, then `npm test` (27 automated tests) and `npm run evidence` (regenerates the HTTP, validation, security and test-result files). Both commands use a temporary database, so your own `data/` folder is never changed.
 
-**Last full run:** 18 December 2026, Node 22 on Linux. Run `npm test` on your own laptop too and add the date here. Result: **27 passed, 0 failed** (`quality/test-results.txt`).
+**Last full runs:** 18 December 2026 – Node 22 on Linux, and again on the team's Windows laptop (`npm.cmd test` in VS Code PowerShell). Result: **27 passed, 0 failed** (`quality/test-results.txt`).
 
 | ID | Type | Test | Expected | Result | Evidence |
 |---|---|---|---|---|---|
@@ -33,7 +33,7 @@
 | T25 | Accessibility | axe-core WCAG 2 A/AA on 6 screens | 0 violations | Pass after fixes | `quality/accessibility-axe.md` |
 | T26 | Accessibility | Keyboard only: Tab, Enter/Space on cards, Escape | all actions reachable | Pass | `quality/accessibility-axe.md`; `ui/03` |
 | T27 | Compatibility | Narrow 375 px and wide 1280 px | no horizontal scrolling | Pass | `ui/01`, `ui/02` (both widths) |
-| T28 | Compatibility | Repeat J1–J3 in a second browser (Firefox or Edge) | same behaviour as Chrome | **To do: run and record** | add screenshots to `ui/` |
+| T28 | Compatibility | Repeat J1–J3 in a second browser (Microsoft Edge, Windows) | same behaviour as Chrome | Pass | `ui/10-edge-J1-search.png`, `ui/11-edge-J2-saved-in-my-hub.png`, `ui/12-edge-J3-request-accepted.png` |
 | T29 | Regression | Re-run all tests and J1–J3 after the fixes | everything still passes | Pass | `quality/test-results.txt`; `quality/defect-diagnosis.md` |
 
 Defect records, the insufficient-evidence diagnosis case, and open defects are in `quality/defect-diagnosis.md`.

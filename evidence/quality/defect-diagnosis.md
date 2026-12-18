@@ -64,4 +64,3 @@ $('#book-grid').innerHTML = data.books.map((b, i) => bookCard(b, i)).join('');
 |---|---|---|---|
 | D-01 | Low | The interface cannot offer one of your own books in exchange. The API supports `offeredBookId`, but there is no form control for it. | Add a "Book you offer" dropdown to the request dialog. |
 | D-02 | Low | Requesting a book uses the browser's `prompt()` box for the message, which looks plain and is hard to style. | Replace it with a dialog that has a labelled textarea. |
-| D-03 | Low | Cross-browser check has only been run automatically in Chrome. | Repeat J1–J3 manually in Firefox or Edge and record the result in TEST-PLAN.md (T21). |
