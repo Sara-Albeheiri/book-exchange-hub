@@ -1,0 +1,46 @@
+npm test – run on 2026-12-18T20:06:29.821Z
+Node v22.23.5
+
+▶ J1 – browse or discover
+  ✔ catalog lists available books (positive) (31.873309ms)
+  ✔ search by title or author returns only matches (4.37314ms)
+  ✔ category filter returns only that category (5.84086ms)
+  ✔ unknown book id returns 404 (negative) (2.893954ms)
+✔ J1 – browse or discover (323.310829ms)
+▶ J2 – create or submit
+  ✔ valid listing returns 201 and is stored in the database (positive) (96.079721ms)
+  ✔ invalid listing returns 400 and inserts no row (negative) (78.181577ms)
+  ✔ creating a listing without signing in returns 401 (5.49674ms)
+  ✔ duplicate registration email returns 409 and creates no second user (266.432687ms)
+  ✔ owner can update and delete their own listing (CRUD) (83.707467ms)
+✔ J2 – create or submit (530.522732ms)
+▶ J3 – review or update (business rules)
+  ✔ a user cannot request their own book (400, no row) (77.546036ms)
+  ✔ requesting the same book twice returns 409 (77.445842ms)
+  ✔ accepting one request reserves the book and declines competing requests (239.464722ms)
+  ✔ a completed request cannot be accepted again (409) (73.142559ms)
+  ✔ an unknown status value returns 400 (73.280191ms)
+  ✔ the requester cannot accept their own request (403) (76.68656ms)
+✔ J3 – review or update (business rules) (617.934752ms)
+▶ Security controls
+  ✔ a write request without the CSRF token is rejected (403) and changes nothing (72.041912ms)
+  ✔ a user cannot edit another user's listing (403, row unchanged) (72.067819ms)
+  ✔ a user cannot delete another user's listing (403, row remains) (74.093111ms)
+  ✔ a regular user cannot open admin endpoints (403) (72.145448ms)
+  ✔ wrong password returns 401 and passwords are stored only as hashes (69.938211ms)
+  ✔ SQL injection text in search is treated as plain text (2.135651ms)
+  ✔ security headers are sent (Helmet) (3.040877ms)
+✔ Security controls (365.881434ms)
+✔ a new listing survives a normal server restart (490.251468ms)
+✔ valid book data is accepted and trimmed (0.679327ms)
+✔ invalid book data is rejected by server validation (0.138614ms)
+✔ valid registration data is accepted and email normalized (0.170014ms)
+✔ weak registration data is rejected (0.095635ms)
+ℹ tests 27
+ℹ suites 4
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2461.576606

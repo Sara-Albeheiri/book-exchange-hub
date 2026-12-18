@@ -22,10 +22,14 @@ A full-stack book-exchange web application for **CSE5531 / CSE362c – Web Desig
 
 ```bash
 npm install
-cp .env.example .env
 ```
 
-Edit `.env` and replace `SESSION_SECRET` with a long random secret. Then run:
+Copy the example settings file to `.env`:
+
+- Windows (Command Prompt): `copy .env.example .env`
+- Windows (PowerShell), macOS or Linux: `cp .env.example .env`
+
+Open `.env` and replace `SESSION_SECRET` with a long random text. The server reads this file automatically at start-up. Then run:
 
 ```bash
 npm start
@@ -82,43 +86,40 @@ These are development-only accounts. Change/remove them before any public deploy
 | POST | `/api/requests` | Submit exchange request |
 | GET | `/api/requests/mine` | Read outgoing requests |
 | GET | `/api/requests/incoming` | Read requests for owned books (admin sees all) |
-| PATCH | `/api/requests/:id` | Accept, decline, cancel, or complete request subject to role/state rules |
+| PATCH | `/api/requests/:id` | Accept, decline, cancel, or complete a request (400 bad status, 403 wrong user, 409 wrong state) |
 | GET | `/api/dashboard` | Current user's listings and counts |
 | GET | `/api/admin/overview` | Admin statistics, users, books, and requests |
-| PATCH | `/api/admin/books/:id/status` | Hide/unhide listing |
+| PATCH | `/api/admin/books/:id/status` | Hide an available listing or restore a hidden one (reserved/exchanged books are locked) |
 
 All write endpoints require a valid session and CSRF token, except registration/login which still require the CSRF token but do not require an existing user session.
 
-## Tests
-
-Run the validation unit tests:
+## Tests and evidence
 
 ```bash
-npm test
+npm test          # 27 automated tests: validation, API, business rules, security, persistence
+npm run evidence  # regenerates evidence/http, validation, security and quality/test-results.txt
+npm run reset-db  # deletes the local database and re-creates the demo data
 ```
 
-The current automated tests cover valid and invalid book input and registration input. Complete the manual integration, authorization, business-rule, accessibility, compatibility, and persistence checks in `evidence/TEST-PLAN.md` before submission. Record actual results; do not mark a test as passed without running it.
+The tests start the real server on a temporary database, send HTTP requests, and then read the database to check the actual stored result, not only the status code.
 
-## Repository history
+## Evidence folders
 
-Initialize and commit the work in meaningful increments rather than one final upload:
+| Folder | Contents |
+|---|---|
+| `evidence/ui` | Screenshots of J1–J3 and admin at phone (375 px) and desktop (1280 px) widths; before/after defect screenshots |
+| `evidence/http` | Real requests and responses for a complete J1 → J2 → J3 journey, with database checks |
+| `evidence/validation` | Server-side validation and business-rule rejections |
+| `evidence/security` | CSRF, authorization, authentication, SQL-injection and header checks |
+| `evidence/quality` | Test results, accessibility report, defect diagnosis (fixed case and insufficient-evidence case), open defects |
+| `evidence/TEST-PLAN.md` | Every test with its expected result, actual result and evidence file |
+| `evidence/DEMO-SCRIPT.md` | Final demonstration script |
 
-```bash
-git init
-git add package.json README.md .gitignore .env.example
-git commit -m "chore: initialize Book Exchange Hub project"
-git add src/
-git commit -m "feat: add Express API and SQLite data model"
-git add public/
-git commit -m "feat: build responsive Book Exchange Hub interface"
-git add tests/ evidence/
-git commit -m "test: add validation tests and submission evidence plan"
-```
+## Submitted version
 
-Never commit `.env`, passwords, API keys, or the local SQLite database.
+The final submitted version is the GitHub release tagged **`v1.0.0`**. The commit hash is listed on that release page and in the report.
 
 ## Known scope notes
 
-- The interface currently supports requesting a book without selecting an offered book; the API supports an optional `offeredBookId` when the requester owns an available listing.
-- Email verification, password reset, messaging, image uploads, and production hosting are outside this initial course-project scope.
-- Before final submission, verify every route and business rule against the instructor's current expectations and capture reproducible evidence.
+- The interface requests a book without selecting a book to offer in return; the API already supports an optional `offeredBookId`.
+- Email verification, password reset, messaging, image uploads, and production hosting are outside this project's scope.
