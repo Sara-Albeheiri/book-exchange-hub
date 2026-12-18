@@ -1,0 +1,23 @@
+{
+  "name": "book-exchange-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A full-stack book exchange platform for the CSE5531/CSE362c Web Design Concepts project.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "reset-db": "node src/reset-db.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.7.0",
+    "connect-sqlite3": "^0.9.15",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0"
+  }
+}
