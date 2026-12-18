@@ -1,3 +1,4 @@
+const config = require('./config');
 const express = require('express');
 const session = require('express-session');
 const SQLiteStore = require('connect-sqlite3')(session);
@@ -11,15 +12,16 @@ const { validateBook, validateRegistration, CATEGORIES, CONDITIONS } = require('
 require('./seed');
 
 const app = express();
-const PORT = Number(process.env.PORT || 3000);
-const isProduction = process.env.NODE_ENV === 'production';
+const PORT = config.port;
+const isProduction = config.isProduction;
+if (isProduction && !process.env.SESSION_SECRET) { console.error('SESSION_SECRET must be set in production.'); process.exit(1); }
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'], fontSrc: ["'self'", 'https://fonts.gstatic.com'], imgSrc: ["'self'", 'data:'], scriptSrc: ["'self'"], connectSrc: ["'self'"] } } }));
 app.use(express.json({ limit: '30kb' }));
 app.use(express.urlencoded({ extended: false, limit: '30kb' }));
 app.use(session({
-  store: new SQLiteStore({ db: 'sessions.db', dir: path.join(__dirname, '..', 'data') }),
-  name: 'bookhub.sid', secret: process.env.SESSION_SECRET || 'development-only-change-this-secret-please',
+  store: new SQLiteStore({ db: 'sessions.db', dir: config.dataDir }),
+  name: 'bookhub.sid', secret: config.sessionSecret,
   resave: false, saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'strict', secure: isProduction, maxAge: 1000 * 60 * 60 * 8 }
 }));

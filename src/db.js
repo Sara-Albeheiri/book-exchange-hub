@@ -1,9 +1,7 @@
 const Database = require('better-sqlite3');
 const path = require('node:path');
-const fs = require('node:fs');
+const { dataDir } = require('./config');
 
-const dataDir = path.join(__dirname, '..', 'data');
-fs.mkdirSync(dataDir, { recursive: true });
 const db = new Database(path.join(dataDir, 'book-exchange.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
