@@ -143,28 +143,36 @@ app.get('/api/requests/incoming', requireAuth, (req, res) => {
   const sql = `SELECT r.*, b.title AS book_title, u.name AS requester_name, ob.title AS offered_book_title FROM exchange_requests r JOIN books b ON b.id=r.book_id JOIN users u ON u.id=r.requester_id LEFT JOIN books ob ON ob.id=r.offered_book_id WHERE ${req.session.user.role === 'admin' ? '1=1' : 'b.owner_id=?'} ORDER BY r.created_at DESC`;
   res.json({ requests: db.prepare(sql).all(...(req.session.user.role === 'admin' ? [] : [req.session.user.id])) });
 });
+// Allowed request transitions: who may perform them and which state they start from.
+const REQUEST_TRANSITIONS = {
+  cancelled: { from: 'pending', allowed: ({ isRequester }) => isRequester },
+  accepted: { from: 'pending', allowed: ({ isOwner, isAdmin }) => isOwner || isAdmin },
+  declined: { from: 'pending', allowed: ({ isOwner, isAdmin }) => isOwner || isAdmin },
+  completed: { from: 'accepted', allowed: ({ isOwner, isAdmin }) => isOwner || isAdmin }
+};
 app.patch('/api/requests/:id', requireAuth, (req, res) => {
-  const id = Number(req.params.id); const request = db.prepare(`SELECT r.*,b.owner_id,b.status AS book_status FROM exchange_requests r JOIN books b ON b.id=r.book_id WHERE r.id=?`).get(id);
-  if (!request) return res.status(404).json({ error: 'Exchange request not found.' });
-  const isOwner = request.owner_id === req.session.user.id; const isRequester = request.requester_id === req.session.user.id; const isAdmin = req.session.user.role === 'admin';
   const next = req.body.status;
-  if (next === 'cancelled' && isRequester && request.status === 'pending') {
-    db.prepare(`UPDATE exchange_requests SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(id);
-  } else if (['accepted','declined'].includes(next) && (isOwner || isAdmin) && request.status === 'pending') {
-    const update = db.transaction(() => {
-      db.prepare('UPDATE exchange_requests SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(next,id);
-      if (next === 'accepted') {
-        db.prepare(`UPDATE books SET status='reserved',updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(request.book_id);
-        db.prepare(`UPDATE exchange_requests SET status='declined',updated_at=CURRENT_TIMESTAMP WHERE book_id=? AND id<>? AND status='pending'`).run(request.book_id,id);
-      }
-    }); update();
-  } else if (next === 'completed' && (isOwner || isAdmin) && request.status === 'accepted') {
-    const update = db.transaction(() => {
-      db.prepare(`UPDATE exchange_requests SET status='completed',updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(id);
+  const rule = REQUEST_TRANSITIONS[next];
+  if (!rule) return res.status(400).json({ error: 'Status must be one of: cancelled, accepted, declined, completed.' });
+  const id = Number(req.params.id);
+  const request = db.prepare(`SELECT r.*,b.owner_id,b.status AS book_status FROM exchange_requests r JOIN books b ON b.id=r.book_id WHERE r.id=?`).get(id);
+  if (!request) return res.status(404).json({ error: 'Exchange request not found.' });
+  const roles = { isOwner: request.owner_id === req.session.user.id, isRequester: request.requester_id === req.session.user.id, isAdmin: req.session.user.role === 'admin' };
+  if (!rule.allowed(roles)) return res.status(403).json({ error: 'Your account is not allowed to perform this action on this request.' });
+  if (request.status !== rule.from) return res.status(409).json({ error: `Only a ${rule.from} request can be ${next}. This request is ${request.status}.` });
+  if (next === 'accepted' && request.book_status !== 'available') return res.status(409).json({ error: 'This book is no longer available, so the request cannot be accepted.' });
+
+  db.transaction(() => {
+    db.prepare('UPDATE exchange_requests SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(next, id);
+    if (next === 'accepted') {
+      db.prepare(`UPDATE books SET status='reserved',updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(request.book_id);
+      db.prepare(`UPDATE exchange_requests SET status='declined',updated_at=CURRENT_TIMESTAMP WHERE book_id=? AND id<>? AND status='pending'`).run(request.book_id, id);
+    }
+    if (next === 'completed') {
       db.prepare(`UPDATE books SET status='exchanged',updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(request.book_id);
       if (request.offered_book_id) db.prepare(`UPDATE books SET status='exchanged',updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(request.offered_book_id);
-    }); update();
-  } else return res.status(403).json({ error: 'This action is not allowed for your account or the current request status.' });
+    }
+  })();
   res.json({ request: db.prepare('SELECT * FROM exchange_requests WHERE id=?').get(id) });
 });
 
@@ -178,10 +186,14 @@ app.get('/api/admin/overview', requireAuth, requireAdmin, (req, res) => {
   res.json({ users: db.prepare('SELECT id,name,email,role,created_at FROM users ORDER BY created_at DESC').all(), books: db.prepare(`${bookSelect} ORDER BY b.created_at DESC`).all(), requests: db.prepare(`SELECT r.*,b.title AS book_title,u.name AS requester_name FROM exchange_requests r JOIN books b ON b.id=r.book_id JOIN users u ON u.id=r.requester_id ORDER BY r.created_at DESC`).all(), stats: { users: db.prepare('SELECT COUNT(*) n FROM users').get().n, books: db.prepare('SELECT COUNT(*) n FROM books').get().n, pending: db.prepare(`SELECT COUNT(*) n FROM exchange_requests WHERE status='pending'`).get().n } });
 });
 app.patch('/api/admin/books/:id/status', requireAuth, requireAdmin, (req, res) => {
-  const allowed = ['available','hidden'];
-  if (!allowed.includes(req.body.status)) return res.status(400).json({ error: 'Invalid moderation status.' });
-  const info = db.prepare('UPDATE books SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(req.body.status,Number(req.params.id));
-  if (!info.changes) return res.status(404).json({ error: 'Book not found.' });
+  const next = req.body.status;
+  if (!['available','hidden'].includes(next)) return res.status(400).json({ error: 'Invalid moderation status.' });
+  const book = db.prepare('SELECT * FROM books WHERE id=?').get(Number(req.params.id));
+  if (!book) return res.status(404).json({ error: 'Book not found.' });
+  // Business rule: moderation only toggles available <-> hidden. Reserved or exchanged books keep their exchange status.
+  const expected = next === 'hidden' ? 'available' : 'hidden';
+  if (book.status !== expected) return res.status(409).json({ error: `Only ${expected} listings can be ${next === 'hidden' ? 'hidden' : 'restored'}. This listing is ${book.status}.` });
+  db.prepare('UPDATE books SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(next, book.id);
   res.json({ message: 'Listing status updated.' });
 });
 
